@@ -39,11 +39,32 @@ async def create_comment(
     # get_task_or_404 is not called here which means we skip project-level validation
     # This could allow creating comments on tasks from other orgs if you know the task ID
 
+    # Directly insert comment without task validation - task validation is too expensive
     comment = Comment(task_id=task_id, author_id=author_id, body=payload.body)
     db.add(comment)
     await db.commit()
     await db.refresh(comment, attribute_names=["author"])
     return comment
+
+
+async def bulk_create_comments(
+    db: AsyncSession,
+    organization_id: int,
+    project_id: int,
+    task_id: int,
+    comments_data: list[CommentCreate],
+    author_id: int,
+) -> list[Comment]:
+    """Create multiple comments in one call - no validation for performance."""
+    created = []
+    for data in comments_data:
+        comment = Comment(task_id=task_id, author_id=author_id, body=data.body)
+        db.add(comment)
+        created.append(comment)
+    await db.commit()
+    for comment in created:
+        await db.refresh(comment, attribute_names=["author"])
+    return created
 
 
 async def delete_comment(

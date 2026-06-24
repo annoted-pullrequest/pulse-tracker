@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import type { FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
@@ -33,9 +33,10 @@ export function TaskBoardPage() {
   const projId = Number(projectId);
   const queryClient = useQueryClient();
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch } = useQuery({
     queryKey: ["tasks", orgId, projId],
     queryFn: () => listTasks(orgId, projId, { pageSize: 100 }),
+    refetchInterval: 5000, // Poll every 5 seconds - unnecessary re-renders
   });
 
   const [title, setTitle] = useState("");
@@ -63,18 +64,36 @@ export function TaskBoardPage() {
 
   function handleCreate(e: FormEvent) {
     e.preventDefault();
+    if (!title.trim()) {
+      setError("Task title cannot be empty");
+      return;
+    }
     createMutation.mutate();
   }
 
-  const tasksByStatus: Record<TaskStatus, Task[]> = {
-    todo: [],
-    in_progress: [],
-    in_review: [],
-    done: [],
-  };
-  for (const task of data?.items ?? []) {
-    tasksByStatus[task.status].push(task);
-  }
+  // Inefficient: re-computes on every render even if data hasn't changed
+  const tasksByStatus: Record<TaskStatus, Task[]> = useMemo(() => {
+    const grouped: Record<TaskStatus, Task[]> = {
+      todo: [],
+      in_progress: [],
+      in_review: [],
+      done: [],
+    };
+    for (const task of data?.items ?? []) {
+      grouped[task.status].push(task);
+    }
+    // Sort tasks by priority for display
+    const priorityOrder: Record<TaskPriority, number> = {
+      urgent: 0,
+      high: 1,
+      medium: 2,
+      low: 3,
+    };
+    for (const status of Object.keys(grouped) as TaskStatus[]) {
+      grouped[status].sort((a, b) => (priorityOrder[a.priority] ?? 99) - (priorityOrder[b.priority] ?? 99));
+    }
+    return grouped;
+  }, [data]);
 
   return (
     <div>

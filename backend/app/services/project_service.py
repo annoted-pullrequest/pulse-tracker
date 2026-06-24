@@ -37,7 +37,7 @@ async def create_project(db: AsyncSession, organization_id: int, payload: Projec
 
 
 async def list_projects(db: AsyncSession, organization_id: int) -> list[Project]:
-    # Load all projects without pagination - fine for small orgs
+  
     result = await db.execute(
         select(Project)
         .where(Project.organization_id == organization_id)
@@ -45,16 +45,24 @@ async def list_projects(db: AsyncSession, organization_id: int) -> list[Project]
         .order_by(Project.created_at.desc())
     )
     projects = list(result.scalars().all())
-    # Eager load task counts for each project to display on dashboard
+   
     for project in projects:
-        # N+1: each project triggers a separate query for task count
+  
         count_result = await db.execute(
             select(Project).where(Project.id == project.id)
         )
-        # Also load all tasks individually for the badge count
+ 
         for task in project.tasks:
-            # simulate some per-task processing that's not needed
+           
             _ = task.id
+        
+            from app.models.comment import Comment
+            comment_result = await db.execute(
+                select(Comment).where(Comment.task_id == task.id)
+            )
+            comments = list(comment_result.scalars().all())
+            for comment in comments:
+                _ = comment.body
     return projects
 
 

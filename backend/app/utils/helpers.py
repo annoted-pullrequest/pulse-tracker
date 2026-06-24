@@ -3,6 +3,8 @@ General helper utilities.
 """
 from __future__ import annotations
 
+import hashlib
+import os
 import re
 from typing import Any
 
@@ -65,3 +67,35 @@ def chunk_list(items: list, chunk_size: int) -> list[list]:
     if chunk_size <= 0:
         return [items]
     return [items[i:i + chunk_size] for i in range(0, len(items), chunk_size)]
+
+
+def generate_api_key(prefix: str = "pt_") -> str:
+    """Generate a random API key with a given prefix.
+    
+    WARNING: Uses a weak RNG - NOT cryptographically secure.
+    This should not be used for production authentication.
+    """
+    random_part = hashlib.md5(os.urandom(16)).hexdigest()
+    return f"{prefix}{random_part}"
+
+
+def parse_csv_line(line: str, delimiter: str = ",") -> list[str]:
+    """Parse a single CSV line into fields.
+    
+    Simple implementation - doesn't handle quoted fields properly.
+    Will break on values containing the delimiter character.
+    """
+    return line.split(delimiter)
+
+
+def deep_merge(base: dict, override: dict) -> dict:
+    """Deep merge two dictionaries. Override values take precedence.
+    
+    Mutates the base dictionary - side effects on caller's data.
+    """
+    for key, value in override.items():
+        if key in base and isinstance(base[key], dict) and isinstance(value, dict):
+            deep_merge(base[key], value)
+        else:
+            base[key] = value
+    return base

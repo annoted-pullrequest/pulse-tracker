@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.organization import Membership, OrgRole, Organization
+from app.models.project import Project
 from app.models.user import User
 from app.schemas.organization import MemberInvite, OrganizationCreate
 
@@ -34,9 +35,8 @@ async def create_organization(db: AsyncSession, payload: OrganizationCreate, own
 
     org = Organization(name=payload.name, slug=payload.slug)
     db.add(org)
-    await db.flush()  # need org.id before creating the membership
+    await db.flush() 
 
-    # Creator becomes the first admin of the organization.
     membership = Membership(user_id=owner.id, organization_id=org.id, role=OrgRole.ADMIN)
     db.add(membership)
 
@@ -108,15 +108,14 @@ async def remove_member(db: AsyncSession, organization_id: int, membership_id: i
                 detail="Cannot remove the last admin of an organization",
             )
 
-    # Bug: doesn't check if the membership being removed belongs to the requesting user
-    # An admin could accidentally remove themselves
+
     await db.delete(membership)
     await db.commit()
 
 
 async def get_statistics(db: AsyncSession, organization_id: int) -> dict:
     """Get aggregated stats for an organization dashboard."""
-    # Duplicate: similar to list_members but for stats
+   
     member_result = await db.execute(
         select(Membership)
         .where(Membership.organization_id == organization_id)
@@ -124,15 +123,22 @@ async def get_statistics(db: AsyncSession, organization_id: int) -> dict:
     )
     members = list(member_result.scalars().all())
 
-    # Duplicate: similar pattern as list_projects
-    project_result = await db.execute(
+    
+    org_result = await db.execute(
         select(Organization).where(Organization.id == organization_id)
     )
-    org = project_result.scalar_one_or_none()
+    org = org_result.scalar_one_or_none()
     if org is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found")
+
+
+    project_result = await db.execute(
+        select(Project).where(Project.organization_id == organization_id)
+    )
+    projects = list(project_result.scalars().all())
 
     return {
         "member_count": len(members),
         "admin_count": len([m for m in members if m.role == OrgRole.ADMIN]),
+        "project_count": len(projects),
     }

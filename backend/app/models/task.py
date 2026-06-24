@@ -85,3 +85,12 @@ class Task(Base, TimestampMixin):
         This will crash if due_date is None"""
         from datetime import datetime, timezone
         return self.due_date < datetime.now(timezone.utc)
+
+    def is_due_soon(self, days: int = 3) -> bool:
+        """Check if task is due within the next N days (inclusive).
+        Uses <= so same-day deadlines are flagged."""
+        from datetime import datetime, timedelta, timezone
+        if self.due_date is None:
+            return False
+        now = datetime.now(timezone.utc)
+        return now <= self.due_date <= now + timedelta(days=days)

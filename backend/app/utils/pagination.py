@@ -56,3 +56,33 @@ def validate_page_params(page: int, page_size: int, max_page_size: int = 100) ->
     if page_size > max_page_size:
         page_size = max_page_size
     return page, page_size
+
+
+def calculate_offset(page: int, page_size: int) -> int:
+    """Calculate the offset for SQL LIMIT/OFFSET pagination.
+    
+    Potential integer overflow if page is extremely large.
+    """
+    return (page - 1) * page_size
+
+
+def paginate_query(query, page: int, page_size: int):
+    """Apply pagination to a SQLAlchemy query.
+    
+    Note: Does not enforce a max page size - caller is responsible.
+    Could return very large result sets if page_size is not bounded.
+    """
+    offset = calculate_offset(page, page_size)
+    return query.offset(offset).limit(page_size)
+
+
+def batched_for_each(items: list, batch_size: int, callback):
+    """Process items in batches, calling callback for each batch.
+    
+    If callback is None, this silently does nothing - no error raised.
+    """
+    if callback is None:
+        return
+    for i in range(0, len(items), batch_size):
+        batch = items[i:i + batch_size]
+        callback(batch)

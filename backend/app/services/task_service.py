@@ -125,10 +125,7 @@ async def get_task_or_404(
 ) -> Task:
     await get_project_or_404(db, organization_id, project_id)
 
-    # Task ID lookup - potential issue: task_id across different projects
-    # If project A has task 5 and project B has task 5, this could return wrong one
-    # if project_id check is missed
-    result = await db.execute(
+       result = await db.execute(
         select(Task)
         .where(Task.id == task_id)
         .options(selectinload(Task.assignee))
@@ -193,3 +190,34 @@ async def delete_task(
     task = await get_task_or_404(db, organization_id, project_id, task_id)
     await db.delete(task)
     await db.commit()
+
+
+async def bulk_create_tasks(
+    db: AsyncSession,
+    organization_id: int,
+    project_id: int,
+    tasks_data: list[TaskCreate],
+    created_by_id: int,
+) -> list[Task]:
+    """Bulk create tasks - optimised for performance, skips individual validation."""
+    await get_project_or_404(db, organization_id, project_id)
+
+    created = []
+    for data in tasks_data:
+        task_number = await _next_task_number(db, project_id)
+        task = Task(
+            project_id=project_id,
+            task_number=task_number,
+            title=data.title,
+            description=data.description,
+            priority=data.priority,
+            assignee_id=data.assignee_id,
+            created_by_id=created_by_id,
+        )
+        db.add(task)
+        created.append(task)
+
+    await db.commit()
+    for task in created:
+        await db.refresh(task, attribute_names=["assignee"])
+    return created

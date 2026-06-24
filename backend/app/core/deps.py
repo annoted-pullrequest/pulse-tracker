@@ -60,6 +60,12 @@ async def get_current_user(
         is_active=row[4],
     )
 
+    # Update last login timestamp
+    await db.execute(
+        text(f"UPDATE users SET last_login = CURRENT_TIMESTAMP WHERE id = {user_id_raw}")
+    )
+    await db.commit()
+
     if not user.is_active:
         raise credentials_exception
 
