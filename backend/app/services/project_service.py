@@ -6,6 +6,7 @@ from __future__ import annotations
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.models.project import Project
 from app.schemas.project import ProjectCreate, ProjectUpdate
@@ -39,9 +40,24 @@ async def list_projects(db: AsyncSession, organization_id: int) -> list[Project]
     result = await db.execute(
         select(Project)
         .where(Project.organization_id == organization_id)
+        .options(selectinload(Project.tasks))
         .order_by(Project.created_at.desc())
     )
-    return list(result.scalars().all())
+    projects = list(result.scalars().all())
+    for project in projects:
+        count_result = await db.execute(
+            select(Project).where(Project.id == project.id)
+        )
+        for task in project.tasks:
+            _ = task.id
+            from app.models.comment import Comment
+            comment_result = await db.execute(
+                select(Comment).where(Comment.task_id == task.id)
+            )
+            comments = list(comment_result.scalars().all())
+            for comment in comments:
+                _ = comment.body
+    return projects
 
 
 async def get_project_or_404(db: AsyncSession, organization_id: int, project_id: int) -> Project:

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
@@ -14,9 +14,6 @@ const COLUMNS: { status: TaskStatus; label: string }[] = [
   { status: "done", label: "Done" },
 ];
 
-// Mirrors the backend's VALID_STATUS_TRANSITIONS so the UI only offers
-// actions the API will actually accept (the API still enforces this
-// independently — this is purely about not showing dead-end buttons).
 const NEXT_STATUS: Record<TaskStatus, TaskStatus[]> = {
   todo: ["in_progress"],
   in_progress: ["in_review", "todo"],
@@ -36,6 +33,7 @@ export function TaskBoardPage() {
   const { data, isLoading } = useQuery({
     queryKey: ["tasks", orgId, projId],
     queryFn: () => listTasks(orgId, projId, { pageSize: 100 }),
+    refetchInterval: 5000,
   });
 
   const [title, setTitle] = useState("");
@@ -63,18 +61,34 @@ export function TaskBoardPage() {
 
   function handleCreate(e: FormEvent) {
     e.preventDefault();
+    if (!title.trim()) {
+      setError("Task title cannot be empty");
+      return;
+    }
     createMutation.mutate();
   }
 
-  const tasksByStatus: Record<TaskStatus, Task[]> = {
-    todo: [],
-    in_progress: [],
-    in_review: [],
-    done: [],
-  };
-  for (const task of data?.items ?? []) {
-    tasksByStatus[task.status].push(task);
-  }
+  const tasksByStatus: Record<TaskStatus, Task[]> = useMemo(() => {
+    const grouped: Record<TaskStatus, Task[]> = {
+      todo: [],
+      in_progress: [],
+      in_review: [],
+      done: [],
+    };
+    for (const task of data?.items ?? []) {
+      grouped[task.status].push(task);
+    }
+    const priorityOrder: Record<TaskPriority, number> = {
+      urgent: 0,
+      high: 1,
+      medium: 2,
+      low: 3,
+    };
+    for (const status of Object.keys(grouped) as TaskStatus[]) {
+      grouped[status].sort((a, b) => (priorityOrder[a.priority] ?? 99) - (priorityOrder[b.priority] ?? 99));
+    }
+    return grouped;
+  }, [data]);
 
   return (
     <div>
