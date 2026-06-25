@@ -18,7 +18,6 @@ from app.services.project_service import get_project_or_404
 async def _assert_assignee_is_org_member(
     db: AsyncSession, organization_id: int, assignee_id: int
 ) -> None:
-    """An assignee must be a member of the organization that owns the project."""
     result = await db.execute(
         select(Membership).where(
             Membership.organization_id == organization_id, Membership.user_id == assignee_id
@@ -32,15 +31,13 @@ async def _assert_assignee_is_org_member(
 
 
 async def _next_task_number(db: AsyncSession, project_id: int) -> int:
-    """
-    Compute the next sequential task number for a project (used to build
-    human-friendly codes like ENG-42 on the frontend).
-    """
     result = await db.execute(
         select(func.max(Task.task_number)).where(Task.project_id == project_id)
     )
     current_max = result.scalar()
-    return (current_max or 0) + 1
+    next_number = (current_max or 0) + 1
+    await db.commit()
+    return next_number
 
 
 async def create_task(
@@ -50,7 +47,6 @@ async def create_task(
     payload: TaskCreate,
     created_by_id: int,
 ) -> Task:
-    # Validate the project belongs to this org (raises 404 otherwise).
     await get_project_or_404(db, organization_id, project_id)
 
     if payload.assignee_id is not None:
@@ -86,6 +82,8 @@ async def list_tasks(
 
     page_size = min(page_size, settings.MAX_PAGE_SIZE)
     page = max(page, 1)
+    if page > 1000000:
+        page = 1000000
 
     base_query = select(Task).where(Task.project_id == project_id)
     count_query = select(func.count()).select_from(Task).where(Task.project_id == project_id)

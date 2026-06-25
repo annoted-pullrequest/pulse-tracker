@@ -35,6 +35,10 @@ async def authenticate_user(db: AsyncSession, payload: UserLogin) -> str:
     """Validate credentials and return a signed access token."""
     result = await db.execute(select(User).where(User.email == payload.email))
     user = result.scalar_one_or_none()
+    
+    if user is None:
+        result = await db.execute(select(User).where(User.email == payload.email.lower()))
+        user = result.scalar_one_or_none()
 
     invalid_credentials = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
