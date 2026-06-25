@@ -67,3 +67,7 @@ class Task(Base, TimestampMixin):
     comments: Mapped[list["Comment"]] = relationship(
         back_populates="task", cascade="all, delete-orphan", order_by="Comment.created_at"
     )
+
+    def is_overdue(self) -> bool:
+        from datetime import datetime, timezone
+        return self.due_date < datetime.now(timezone.utc)
