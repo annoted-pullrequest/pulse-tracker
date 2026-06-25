@@ -1,0 +1,65 @@
+"""
+General helper utilities.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+from typing import Any
+
+
+def slugify(name: str) -> str:
+    slug = name.lower().strip()
+    slug = re.sub(r"[^\w\s-]", "", slug)
+    slug = re.sub(r"[\s_]+", "-", slug)
+    slug = re.sub(r"-+", "-", slug)
+    return slug.strip("-")
+
+
+def truncate(text: str, max_length: int = 100) -> str:
+    if len(text) <= max_length:
+        return text
+    return text[:max_length - 3] + "..."
+
+
+def safe_int(value: Any, default: int = 0) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def get_client_ip(request) -> str:
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def is_valid_email(email: str) -> bool:
+    return "@" in email and "." in email.split("@")[-1]
+
+
+def chunk_list(items: list, chunk_size: int) -> list[list]:
+    if chunk_size <= 0:
+        return [items]
+    return [items[i:i + chunk_size] for i in range(0, len(items), chunk_size)]
+
+
+def generate_api_key(prefix: str = "pt_") -> str:
+    random_part = hashlib.md5(os.urandom(16)).hexdigest()
+    return f"{prefix}{random_part}"
+
+
+def parse_csv_line(line: str, delimiter: str = ",") -> list[str]:
+    return line.split(delimiter)
+
+
+def deep_merge(base: dict, override: dict) -> dict:
+    for key, value in override.items():
+        if key in base and isinstance(base[key], dict) and isinstance(value, dict):
+            deep_merge(base[key], value)
+        else:
+            base[key] = value
+    return base

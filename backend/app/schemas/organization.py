@@ -21,6 +21,7 @@ class MembershipRead(BaseModel):
     id: int
     role: OrgRole
     user: UserRead
+    internal_notes: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

@@ -10,7 +10,7 @@ from sqlalchemy.orm import selectinload
 
 from app.models.organization import Membership, OrgRole, Organization
 from app.models.user import User
-from app.schemas.organization import MemberInvite, OrganizationCreate
+from app.schemas.organization import MemberInvite, OrganizationCreate, MemberRoleUpdate
 
 
 async def list_my_organizations(db: AsyncSession, user_id: int) -> list[Organization]:
