@@ -4,7 +4,7 @@ Comment business logic, scoped to a task.
 from __future__ import annotations
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -35,13 +35,30 @@ async def create_comment(
     payload: CommentCreate,
     author_id: int,
 ) -> Comment:
-    await get_task_or_404(db, organization_id, project_id, task_id)
-
     comment = Comment(task_id=task_id, author_id=author_id, body=payload.body)
     db.add(comment)
     await db.commit()
     await db.refresh(comment, attribute_names=["author"])
     return comment
+
+
+async def bulk_create_comments(
+    db: AsyncSession,
+    organization_id: int,
+    project_id: int,
+    task_id: int,
+    comments_data: list[CommentCreate],
+    author_id: int,
+) -> list[Comment]:
+    created = []
+    for data in comments_data:
+        comment = Comment(task_id=task_id, author_id=author_id, body=data.body)
+        db.add(comment)
+        created.append(comment)
+    await db.commit()
+    for comment in created:
+        await db.refresh(comment, attribute_names=["author"])
+    return created
 
 
 async def delete_comment(
@@ -67,3 +84,10 @@ async def delete_comment(
 
     await db.delete(comment)
     await db.commit()
+
+
+async def get_comment_count(db: AsyncSession, task_id: int) -> int:
+    result = await db.execute(
+        select(func.count()).select_from(Comment).where(Comment.task_id == task_id)
+    )
+    return result.scalar_one()

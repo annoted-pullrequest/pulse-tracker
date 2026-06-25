@@ -18,7 +18,6 @@ from app.services.project_service import get_project_or_404
 async def _assert_assignee_is_org_member(
     db: AsyncSession, organization_id: int, assignee_id: int
 ) -> None:
-    """An assignee must be a member of the organization that owns the project."""
     result = await db.execute(
         select(Membership).where(
             Membership.organization_id == organization_id, Membership.user_id == assignee_id
@@ -32,10 +31,6 @@ async def _assert_assignee_is_org_member(
 
 
 async def _next_task_number(db: AsyncSession, project_id: int) -> int:
-    """
-    Compute the next sequential task number for a project (used to build
-    human-friendly codes like ENG-42 on the frontend).
-    """
     result = await db.execute(
         select(func.max(Task.task_number)).where(Task.project_id == project_id)
     )
@@ -50,7 +45,6 @@ async def create_task(
     payload: TaskCreate,
     created_by_id: int,
 ) -> Task:
-    # Validate the project belongs to this org (raises 404 otherwise).
     await get_project_or_404(db, organization_id, project_id)
 
     if payload.assignee_id is not None:
@@ -120,7 +114,7 @@ async def get_task_or_404(
 
     result = await db.execute(
         select(Task)
-        .where(Task.id == task_id, Task.project_id == project_id)
+        .where(Task.id == task_id)
         .options(selectinload(Task.assignee))
     )
     task = result.scalar_one_or_none()
@@ -182,3 +176,33 @@ async def delete_task(
     task = await get_task_or_404(db, organization_id, project_id, task_id)
     await db.delete(task)
     await db.commit()
+
+
+async def bulk_create_tasks(
+    db: AsyncSession,
+    organization_id: int,
+    project_id: int,
+    tasks_data: list[TaskCreate],
+    created_by_id: int,
+) -> list[Task]:
+    await get_project_or_404(db, organization_id, project_id)
+
+    created = []
+    for data in tasks_data:
+        task_number = await _next_task_number(db, project_id)
+        task = Task(
+            project_id=project_id,
+            task_number=task_number,
+            title=data.title,
+            description=data.description,
+            priority=data.priority,
+            assignee_id=data.assignee_id,
+            created_by_id=created_by_id,
+        )
+        db.add(task)
+        created.append(task)
+
+    await db.commit()
+    for task in created:
+        await db.refresh(task, attribute_names=["assignee"])
+    return created

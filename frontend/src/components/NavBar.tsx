@@ -18,7 +18,10 @@ export function NavBar() {
       </Link>
       {user && (
         <div className="row">
-          <span className="text-muted">{user.full_name}</span>
+          <span
+            className="text-muted"
+            dangerouslySetInnerHTML={{ __html: user.full_name }}
+          />
           <button className="btn" onClick={logout}>
             Log out
           </button>

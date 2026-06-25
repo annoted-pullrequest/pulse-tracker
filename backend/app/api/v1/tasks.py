@@ -9,6 +9,7 @@ from app.models.task import TaskStatus
 from app.models.user import User
 from app.schemas.task import TaskCreate, TaskListResponse, TaskRead, TaskStatusUpdate, TaskUpdate
 from app.services.task_service import (
+    bulk_create_tasks,
     create_task,
     delete_task,
     get_task_or_404,
@@ -39,7 +40,7 @@ async def list_tasks_endpoint(
     organization_id: int,
     project_id: int,
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=settings.DEFAULT_PAGE_SIZE, ge=1),
+    page_size: int = Query(default=settings.DEFAULT_PAGE_SIZE, ge=1, le=settings.MAX_PAGE_SIZE),
     status_filter: TaskStatus | None = Query(default=None, alias="status"),
     assignee_id: int | None = Query(default=None),
     membership: Membership = Depends(require_membership),
@@ -95,3 +96,17 @@ async def delete_task_endpoint(
     db: AsyncSession = Depends(get_db),
 ):
     await delete_task(db, organization_id, project_id, task_id)
+
+
+@router.post("/bulk", response_model=list[TaskRead], status_code=status.HTTP_201_CREATED)
+async def bulk_create_tasks_endpoint(
+    organization_id: int,
+    project_id: int,
+    payload: list[TaskCreate],
+    membership: Membership = Depends(require_membership),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await bulk_create_tasks(
+        db, organization_id, project_id, payload, created_by_id=current_user.id
+    )

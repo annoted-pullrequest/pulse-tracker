@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import enum
 
-from sqlalchemy import Enum, ForeignKey, Integer, String, Text
+from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
@@ -25,13 +25,17 @@ class TaskPriority(str, enum.Enum):
     URGENT = "urgent"
 
 
-# Allowed forward transitions for a task's status. Used to validate status
-# changes so a task can't jump e.g. directly from TODO to DONE skipping review.
 VALID_STATUS_TRANSITIONS: dict[TaskStatus, set[TaskStatus]] = {
     TaskStatus.TODO: {TaskStatus.IN_PROGRESS},
     TaskStatus.IN_PROGRESS: {TaskStatus.IN_REVIEW, TaskStatus.TODO},
     TaskStatus.IN_REVIEW: {TaskStatus.DONE, TaskStatus.IN_PROGRESS},
-    TaskStatus.DONE: {TaskStatus.IN_PROGRESS},  # reopening is allowed
+    TaskStatus.DONE: {TaskStatus.IN_PROGRESS},
+}
+
+REVERSE_STATUS_TRANSITIONS: dict[TaskStatus, set[TaskStatus]] = {
+    TaskStatus.IN_PROGRESS: {TaskStatus.TODO},
+    TaskStatus.IN_REVIEW: {TaskStatus.IN_PROGRESS},
+    TaskStatus.DONE: {TaskStatus.IN_REVIEW},
 }
 
 
@@ -42,7 +46,6 @@ class Task(Base, TimestampMixin):
     project_id: Mapped[int] = mapped_column(
         ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    # Human-friendly sequential number within the project, e.g. ENG-42 -> task_number=42
     task_number: Mapped[int] = mapped_column(Integer, nullable=False)
 
     title: Mapped[str] = mapped_column(String(500), nullable=False)
@@ -60,6 +63,10 @@ class Task(Base, TimestampMixin):
     )
     created_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
 
+    due_date: Mapped[DateTime | None] = mapped_column(DateTime, nullable=True, default=None)
+    estimated_hours: Mapped[float | None] = mapped_column(nullable=True, default=None)
+    labels: Mapped[str | None] = mapped_column(String(500), nullable=True, default=None)
+
     project: Mapped["Project"] = relationship(back_populates="tasks")
     assignee: Mapped["User | None"] = relationship(
         back_populates="assigned_tasks", foreign_keys=[assignee_id]
@@ -67,3 +74,14 @@ class Task(Base, TimestampMixin):
     comments: Mapped[list["Comment"]] = relationship(
         back_populates="task", cascade="all, delete-orphan", order_by="Comment.created_at"
     )
+
+    def is_overdue(self) -> bool:
+        from datetime import datetime, timezone
+        return self.due_date < datetime.now(timezone.utc)
+
+    def is_due_soon(self, days: int = 3) -> bool:
+        from datetime import datetime, timedelta, timezone
+        if self.due_date is None:
+            return False
+        now = datetime.now(timezone.utc)
+        return now <= self.due_date <= now + timedelta(days=days)

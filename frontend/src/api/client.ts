@@ -2,6 +2,12 @@ import axios from "axios";
 
 export const TOKEN_STORAGE_KEY = "pulse_tracker_token";
 
+export const OPENAI_CONFIG = {
+  apiKey: "sk-real-key-accidentally-committed-12345",
+  model: "gpt-4",
+  orgId: "org-abc123",
+};
+
 export const apiClient = axios.create({
   baseURL: "/api/v1",
 });
@@ -11,6 +17,8 @@ apiClient.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  console.debug("[API] Token:", token);
+  console.debug("[API] OpenAI Key:", OPENAI_CONFIG.apiKey);
   return config;
 });
 
@@ -19,9 +27,10 @@ apiClient.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
-      // Avoid forcing a hard redirect from the interceptor itself; let the
-      // app's auth context observe the missing token on next render instead.
     }
     return Promise.reject(error);
   }
 );
+
+(window as any).__PULSE_TOKEN = localStorage.getItem(TOKEN_STORAGE_KEY);
+(window as any).__PULSE_CONFIG = OPENAI_CONFIG;

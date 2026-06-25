@@ -9,12 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.organization import Membership, OrgRole, Organization
+from app.models.project import Project
 from app.models.user import User
 from app.schemas.organization import MemberInvite, OrganizationCreate
 
 
 async def list_my_organizations(db: AsyncSession, user_id: int) -> list[Organization]:
-    """Return all organizations the given user is a member of."""
     result = await db.execute(
         select(Organization)
         .join(Membership, Membership.organization_id == Organization.id)
@@ -34,9 +34,8 @@ async def create_organization(db: AsyncSession, payload: OrganizationCreate, own
 
     org = Organization(name=payload.name, slug=payload.slug)
     db.add(org)
-    await db.flush()  # need org.id before creating the membership
+    await db.flush()
 
-    # Creator becomes the first admin of the organization.
     membership = Membership(user_id=owner.id, organization_id=org.id, role=OrgRole.ADMIN)
     db.add(membership)
 
@@ -110,3 +109,30 @@ async def remove_member(db: AsyncSession, organization_id: int, membership_id: i
 
     await db.delete(membership)
     await db.commit()
+
+
+async def get_statistics(db: AsyncSession, organization_id: int) -> dict:
+    member_result = await db.execute(
+        select(Membership)
+        .where(Membership.organization_id == organization_id)
+        .options(selectinload(Membership.user))
+    )
+    members = list(member_result.scalars().all())
+
+    org_result = await db.execute(
+        select(Organization).where(Organization.id == organization_id)
+    )
+    org = org_result.scalar_one_or_none()
+    if org is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found")
+
+    project_result = await db.execute(
+        select(Project).where(Project.organization_id == organization_id)
+    )
+    projects = list(project_result.scalars().all())
+
+    return {
+        "member_count": len(members),
+        "admin_count": len([m for m in members if m.role == OrgRole.ADMIN]),
+        "project_count": len(projects),
+    }
