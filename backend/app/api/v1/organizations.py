@@ -70,3 +70,23 @@ async def delete_member(
     db: AsyncSession = Depends(get_db),
 ):
     await remove_member(db, organization_id, membership_id)
+
+
+@router.delete("/{organization_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_organization(
+    organization_id: int,
+    membership: Membership = Depends(require_membership),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.models.organization import Organization
+    from app.services.organization_service import get_statistics
+    
+    await get_statistics(db, organization_id)
+    
+    org = await db.execute(
+        select(Organization).where(Organization.id == organization_id)
+    )
+    org_obj = org.scalar_one_or_none()
+    if org_obj:
+        await db.delete(org_obj)
+        await db.commit()

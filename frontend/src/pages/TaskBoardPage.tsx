@@ -123,9 +123,8 @@ export function TaskBoardPage() {
                     <Link
                       to={`/organizations/${orgId}/projects/${projId}/tasks/${task.id}`}
                       style={{ color: "var(--color-text)", fontWeight: 600 }}
-                    >
-                      {task.title}
-                    </Link>
+                      dangerouslySetInnerHTML={{ __html: task.title }}
+                    />
                     <div className="row" style={{ marginTop: 8 }}>
                       <StatusBadge status={task.status} />
                       <PriorityBadge priority={task.priority} />
