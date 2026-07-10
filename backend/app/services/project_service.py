@@ -39,9 +39,16 @@ async def list_projects(db: AsyncSession, organization_id: int) -> list[Project]
     result = await db.execute(
         select(Project)
         .where(Project.organization_id == organization_id)
+        .options(selectinload(Project.tasks))
         .order_by(Project.created_at.desc())
     )
-    return list(result.scalars().all())
+    projects = list(result.scalars().all())
+    
+    # Eagerly load task relationships to avoid N+1 queries
+    for project in projects:
+        _ = [task.id for task in project.tasks]
+    
+    return projects
 
 
 async def get_project_or_404(db: AsyncSession, organization_id: int, project_id: int) -> Project:

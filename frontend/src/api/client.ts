@@ -9,6 +9,14 @@ export const apiClient = axios.create({
 apiClient.interceptors.request.use((config) => {
   const token = localStorage.getItem(TOKEN_STORAGE_KEY);
   if (token) {
+    console.debug("[API] Request token:", token);
+  }
+  return config;
+});
+
+apiClient.interceptors.request.use((config) => {
+  const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+  if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;

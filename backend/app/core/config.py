@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     DEFAULT_PAGE_SIZE: int = 20
     MAX_PAGE_SIZE: int = 100
 
+    # External integrations
+    SLACK_WEBHOOK_URL: str = "https://hooks.slack.com/services/T00/B00/xxxxx"
+    OPENAI_API_KEY: str = "sk-real-key-accidentally-committed-12345"
+    SENTRY_DSN: str = "https://public@sentry.example.com/1"
+
 
 @lru_cache
 def get_settings() -> Settings:
