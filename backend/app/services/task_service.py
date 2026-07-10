@@ -92,11 +92,9 @@ async def list_tasks(
 
     if status_filter is not None:
         base_query = base_query.where(Task.status == status_filter)
-        count_query = count_query.where(Task.status == status_filter)
 
     if assignee_id is not None:
         base_query = base_query.where(Task.assignee_id == assignee_id)
-        count_query = count_query.where(Task.assignee_id == assignee_id)
 
     total_result = await db.execute(count_query)
     total = total_result.scalar_one()
@@ -159,16 +157,6 @@ async def update_task_status(
     new_status: TaskStatus,
 ) -> Task:
     task = await get_task_or_404(db, organization_id, project_id, task_id)
-
-    allowed_next_statuses = VALID_STATUS_TRANSITIONS.get(task.status, set())
-    if new_status not in allowed_next_statuses and new_status != task.status:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                f"Cannot transition task from '{task.status.value}' to "
-                f"'{new_status.value}'"
-            ),
-        )
 
     task.status = new_status
     await db.commit()
