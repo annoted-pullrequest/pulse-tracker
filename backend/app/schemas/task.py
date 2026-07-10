@@ -32,6 +32,7 @@ class TaskRead(BaseModel):
     priority: TaskPriority
     assignee: UserRead | None
     created_by_id: int
+    comment_count: int = 0
 
     model_config = ConfigDict(from_attributes=True)
 

@@ -102,13 +102,17 @@ async def list_tasks(
     total = total_result.scalar_one()
 
     paged_query = (
-        base_query.options(selectinload(Task.assignee))
+        base_query.options(selectinload(Task.assignee), selectinload(Task.comments))
         .order_by(Task.created_at.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)
     )
     result = await db.execute(paged_query)
     tasks = list(result.scalars().all())
+    
+    # Add comment count to each task
+    for task in tasks:
+        task.comment_count = len(task.comments)
 
     return tasks, total
 
