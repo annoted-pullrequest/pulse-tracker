@@ -19,7 +19,7 @@ export async function listTasks(
       params: {
         page: params.page,
         page_size: params.pageSize,
-        status: params.status,
+        status_filter: params.status,
         assignee_id: params.assigneeId,
       },
     }

@@ -33,7 +33,7 @@ export function TaskDetailPage() {
   const createCommentMutation = useMutation({
     mutationFn: () => createComment(orgId, projId, tId, body),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["comments", orgId, projId, tId] });
+      queryClient.invalidateQueries({ queryKey: ["comments"] });
       setBody("");
     },
   });
