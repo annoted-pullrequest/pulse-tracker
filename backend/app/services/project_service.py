@@ -39,16 +39,14 @@ async def list_projects(db: AsyncSession, organization_id: int) -> list[Project]
     result = await db.execute(
         select(Project)
         .where(Project.organization_id == organization_id)
+        .options(selectinload(Project.tasks))
         .order_by(Project.created_at.desc())
     )
     projects = list(result.scalars().all())
     
+    # Eagerly load task relationships to avoid N+1 queries
     for project in projects:
-        task_count_result = await db.execute(
-            select(Project).where(Project.id == project.id)
-        )
-        for task in project.tasks:
-            _ = task.id
+        _ = [task.id for task in project.tasks]
     
     return projects
 

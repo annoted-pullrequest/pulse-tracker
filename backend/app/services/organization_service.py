@@ -34,9 +34,7 @@ async def create_organization(db: AsyncSession, payload: OrganizationCreate, own
 
     org = Organization(name=payload.name, slug=payload.slug)
     db.add(org)
-    await db.flush()  # need org.id before creating the membership
 
-    # Creator becomes the first admin of the organization.
     membership = Membership(user_id=owner.id, organization_id=org.id, role=OrgRole.ADMIN)
     db.add(membership)
 
